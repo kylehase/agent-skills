@@ -1,0 +1,37 @@
+# Never commit personal photos, intermediate renders, or LightCraft libraries
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.webp
+*.avif
+*.jxl
+*.psd
+*.psb
+*.dng
+*.raw
+*.cr2
+*.nef
+*.arw
+*.pcraft
+*.xmp
+
+# Optional downloaded local CV model weights (fetch via scripts/setup_yunet.py)
+models/
+*.onnx
+*.xml
+
+# Local scratch, libraries, and generated reports
+scratch/
+work/
+output/
+lc_*/
+*_library/
+*.jsonl
+*.json
+!skill.json
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

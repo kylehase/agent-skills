@@ -1,0 +1,28 @@
+# Media & local editing artifacts
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.webp
+*.avif
+*.jxl
+*.psd
+*.psb
+*.dng
+*.raw
+*.pcraft
+*.xmp
+
+# Local model weights & scratch output
+models/
+*.onnx
+*.xml
+scratch/
+work/
+output/
+lc_*/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
