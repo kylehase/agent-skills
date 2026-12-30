@@ -245,7 +245,7 @@ def render_contact_sheets(
     cols: int = 5,
     rows: int = 5,
 ) -> list[Path]:
-    """Render compact numbered 5x5 contact sheets for Mode B visual scanning or archiving."""
+    """Render compact numbered 5x5 contact sheets for Standard Mode visual scanning or archiving."""
     out_dir.mkdir(parents=True, exist_ok=True)
     per = cols * rows
     cw, ch = 320, 220

@@ -197,7 +197,7 @@ def smart_frame_16x9(
 
 
 def estimate_noise_sigma(img: Image.Image) -> float:
-    """Fast Immerkaer-style Laplacian residual noise estimate (for Mode A denoise triggers)."""
+    """Fast Immerkaer-style Laplacian residual noise estimate (for Privacy Mode denoise triggers)."""
     sm = img.copy()
     sm.thumbnail((512, 512), Image.Resampling.BILINEAR)
     gray = cv2.cvtColor(np.asarray(sm.convert("RGB")), cv2.COLOR_RGB2GRAY).astype(np.float32)

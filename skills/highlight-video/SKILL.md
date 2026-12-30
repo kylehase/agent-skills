@@ -24,13 +24,13 @@ End-to-end, **low-token**, **zero-GenAI-on-media** workflow turning **any** loca
 
 **Do NOT open any image, video frame, contact sheet, filmstrip, or preview render until the user explicitly chooses a mode** (especially important for personal photos, people's faces, unreleased products, or NDA/client footage):
 
-- **Mode A — Fully Local (Zero Media Sent):**
+- **Privacy Mode (`privacy`) — Strict Local-Only (Zero Media Sent):**
   - The agent **must NOT** call `read_file` on any image, video frame, contact sheet, replacement sheet, filmstrip, spot-check render, **or any title/chapter/outro card that embeds user media or artwork**. Do not browse private/shared albums in the browser subagent.
   - Save all previews and launch the local auto-saving `review.html` picker (Step 3) with clickable links so the **user** clicks Keep / Must / Exclude (or replies with IDs/overrides). The agent reads **only** the tiny `curation/review_decisions.json` text file — zero images!
   - *(Only generic, media-free card mockups containing zero user assets may be inspected, and only if the user permits.)*
   - **Benefits:** Maximum privacy (zero media leaves the computer) and lowest LLM token usage.
   - **Drawbacks:** More manual review effort — the agent cannot visually spot blinks, rotated clips, awkward crops, duplicates, tilt, or visual grain (rely on local numeric heuristics and user flags instead).
-- **Mode B — Limited Preview (Low-Token Visual Review):**
+- **Standard Mode (`standard`) — Local Editing + Low-Token Visual Review:**
   - Raw full-resolution images and videos **never** leave the PC (all scoring, cropping, grading, denoising, trimming, and export run 100% locally).
   - Only compact **5×5 contact sheets**, **replacement sheets**, **video filmstrips**, **card previews**, and a handful of **spot-check preview frames** are opened by the agent (at `medium` resolution).
   - Remind the user that any image opened by the agent is sent to the LLM API under their account/plan's retention and training policy (check Antigravity/provider privacy settings).
@@ -48,7 +48,7 @@ End-to-end, **low-token**, **zero-GenAI-on-media** workflow turning **any** loca
    - If human faces are detected (YuNet), enclose **all** face bounding boxes with generous headroom and chin margin.
    - If **no** faces are detected (landscapes, architecture, food, products, pets, hardware, action shots), use **saliency / center-edge framing**.
    - Whenever a 16:9 or collage cover crop would cut off any important subject, **fall back to a framed / softly blurred duplicate background layout**.
-3. **Low-token curation funnel.** Score and deduplicate *all* raw files locally in Python (0 LLM tokens). Generate numbered **5×5 contact sheets** for review — **only** inspect them via `read_file` if the user chose **Mode B**.
+3. **Low-token curation funnel.** Score and deduplicate *all* raw files locally in Python (0 LLM tokens). Generate numbered **5×5 contact sheets** for review — **only** inspect them via `read_file` if the user chose **Standard Mode**.
 4. **Flexible, strictly validated grouping.** Pick the grouping strategy that fits the folder (chronological, GPS/location clusters, time-gap events, subfolder/manual chapters, or milestone/age-relative). Validate programmatically that every item belongs in its assigned chapter and that multi-image layouts follow the chapter's sort order.
 5. **Never fabricate unverified labels.** Do not guess people's names, relationships, job titles, locations, or event names in captions unless verified by metadata (e.g., folder name/GPS) or confirmed by the user. Use neutral, factual captions or omit captions when unsure.
 6. **Respect existing edits & special formats.** Skip auto-grading and auto-denoising on already-graded exports (e.g., `-LR.jpg`, `_edited`, `DSC*` RAW renders) and tiny PNGs so intentional color stays intact.
@@ -70,7 +70,7 @@ End-to-end, **low-token**, **zero-GenAI-on-media** workflow turning **any** loca
 ## Step-by-Step Procedure
 
 ### Step 1: Privacy Mode, Scope, Timezone, Inventory & Disk Check
-- **Confirm privacy mode** (Mode A vs. Mode B) — stop and ask if unspecified or ambiguous.
+- **Confirm privacy mode** (Privacy Mode (`privacy`) vs. Standard Mode (`standard`)) — stop and ask if unspecified or ambiguous.
 - **Confirm project profile:** grouping rule, target length, card/caption style, audio/music preference (0–N tracks or original audio only), and whether faces are expected.
 - **Confirm home timezone** (if timestamps matter) and note any cross-timezone travel (e.g., `UTC-10` vs. `UTC+9`) so UTC timestamps aren't shifted onto the wrong day.
 - Confirm local disk space (**≥ 2× archive size** temporarily if extracting a zip; use `bsdtar`, 7-Zip, or WinRAR for ZIP64 archives > 4 GB).
@@ -88,7 +88,7 @@ Score every image and video locally using a **bounded `ThreadPoolExecutor(max_wo
   - Decode `.heic` with `ffmpeg` **without** `-vf scale` first (tiled HEIC streams can fail with `-vf scale`), then resize in Pillow.
   - Cast NumPy `float32` scalars to Python `float()` (or pass `default=float` to `json.dumps`).
   - Use OpenCV **YuNet** (`cv2.FaceDetectorYN` + `face_detection_yunet_2023mar.onnx`, verified SHA-256 in [SETUP.md](./SETUP.md)). OpenCV 5.x removed `CascadeClassifier` and Haar XMLs.
-- **Scoring & local heuristics:** Weighted sharpness (Laplacian variance, center-biased), exposure balance, contrast, colorfulness, clipping penalty, optional YuNet face bonus (when people are relevant — don't penalize non-human shots when `has_people` is false/mixed!), and video duration/audio/motion bonuses. Also record EXIF `ISOSpeedRatings` and a fast high-frequency residual noise estimate for Mode A denoising triggers.
+- **Scoring & local heuristics:** Weighted sharpness (Laplacian variance, center-biased), exposure balance, contrast, colorfulness, clipping penalty, optional YuNet face bonus (when people are relevant — don't penalize non-human shots when `has_people` is false/mixed!), and video duration/audio/motion bonuses. Also record EXIF `ISOSpeedRatings` and a fast high-frequency residual noise estimate for Privacy Mode denoising triggers.
 - **Fast video shakiness pre-check (no auto-stabilization):** Do **not** blindly run 2-pass `vidstab` (slow, can warp edges). Estimate frame-to-frame jitter cheaply on downscaled consecutive frames (`cv2.phaseCorrelate`). Flag significantly shaky clips so you can suggest a steadier replacement **or** ask before spending extra time stabilizing.
 - **Burst, near-dup & screenshot filtering:** Cluster near-identical images within short time windows (e.g., 15s, or same 12h + `dhash` Hamming distance ≤ 6) and keep the highest-scoring frame. Exclude screenshots automatically (detect via `Screenshot*`/`SCR_*` filenames, PNG/JPG matching common device screen dimensions with missing camera EXIF Make/Model). **Never drop user must-include items during dedup.**
 - **Grouping & balancing:** Apply the chosen grouping rule (chronological, GPS cluster, time-gap event, subfolder, or milestone/relative date). Balance picks across chapters/events (e.g., round-robin across events or subfolders) so one busy session doesn't crowd out the rest.
@@ -119,11 +119,11 @@ Score every image and video locally using a **bounded `ThreadPoolExecutor(max_wo
       }
     }
     ```
-  - **5×5 contact sheets (parallel):** Still generate compact 5×5 JPG contact sheets (`images_sheet_01..N.jpg`, `videos_sheet_01..M.jpg`) for **Mode B** LLM visual scanning (at `medium` resolution) and quick printable/shareable overviews. Under **Mode A**, do **not** open contact sheets or `review.html` images — read **only** `curation/review_decisions.json`.
+  - **5×5 contact sheets (parallel):** Still generate compact 5×5 JPG contact sheets (`images_sheet_01..N.jpg`, `videos_sheet_01..M.jpg`) for **Standard Mode** LLM visual scanning (at `medium` resolution) and quick printable/shareable overviews. In **Privacy Mode**, do **not** open contact sheets or `review.html` images — read **only** `curation/review_decisions.json`.
 - **Replacement loop (after user finishes reviewing):**
   - Read `curation/review_decisions.json` (plus any chat notes) and merge into `excluded_paths`.
   - Pick replacements from the **same chapter/group** and preferably a **different `event_id`** (never a burst shot seconds away).
-  - Update `review.html` with green **`NEW`** badges (and regenerate `replacements_sheet_01.jpg` / updated `v2` sheets for Mode B inspection) before building the edit.
+  - Update `review.html` with green **`NEW`** badges (and regenerate `replacements_sheet_01.jpg` / updated `v2` sheets for Standard Mode inspection) before building the edit.
 
 ### Step 3b: Video Segment Preview, Trim & Mute Selection (`video_trims.json`)
 `curation/review_decisions.json` **seeds** `curation/video_trims.json` (any explicit edits written to `video_trims.json` take precedence). If the user already reviewed and approved every selected video's trim/mute inside `review.html`, **skip** the second pause and go straight to Step 4; otherwise run Step 3b on the remaining/unreviewed clips:
@@ -133,7 +133,7 @@ Score every image and video locally using a **bounded `ThreadPoolExecutor(max_wo
    - Green bracket around the auto-selected default window (`AUTO: 0:12–0:17`).
    - Mini **audio-energy bar** beneath each row and amber **`SHAKY`** badge if jitter exceeds threshold.
    - Clickable `file://` links to the source videos so the user can play/hear them directly.
-3. **Pause for user overrides** (inspect filmstrips via `read_file` **only in Mode B**). Accept trim, mute, and denoise overrides — e.g., `V044: 0:18–0:24`, `V006: mute`, `V058: 0:06–0:15 (boost audio / soft music dip)`, `V070: denoise` — and save them to `curation/video_trims.json`:
+3. **Pause for user overrides** (inspect filmstrips via `read_file` **only in Standard Mode**). Accept trim, mute, and denoise overrides — e.g., `V044: 0:18–0:24`, `V006: mute`, `V058: 0:06–0:15 (boost audio / soft music dip)`, `V070: denoise` — and save them to `curation/video_trims.json`:
    ```json
    {
      "V044": { "start_s": 18.0, "end_s": 24.0, "muted": false, "denoise": false, "audio_gain_db": -9.0, "music_dip_db": 0.0, "shaky": false },
@@ -146,13 +146,13 @@ Score every image and video locally using a **bounded `ThreadPoolExecutor(max_wo
 
 #### Authentic Edit & Denoising Defaults
 
-| Media | Edit | Tool / Verified Parameter | Trigger (incl. Mode A heuristic) | Skip / Caution |
+| Media | Edit | Tool / Verified Parameter | Trigger (incl. Privacy Mode heuristic) | Skip / Caution |
 | :--- | :--- | :--- | :--- | :--- |
 | **Image (JPG/photo)** | Color/exposure | `lightcraft-cli run --import <src> develop.auto app.export path=<tmp> shortEdge=1080 dontEnlarge=true` (`shortEdge=1080` keeps >2:1 panoramas ≥1080px tall; or `longEdge=2200 dontEnlarge=true` for ≤2:1) | Standard camera/phone photos | Skip pre-graded exports (`-LR`, `DSC*`) and tiny PNGs; clean up temp `_lc_*.jpg` in `try/finally` |
 | **Image (JPG/photo)** | Mild photo denoise | LightCraft `develop.set` → `detail.nrLuminance` (`10–25`), `detail.nrColor` (`15–25`) — or `cv2.fastNlMeansDenoisingColored` **after** resizing to `~1920px` | EXIF `ISO >= 800`, high noise estimate, or user flag | Skip crisp daylight and graded exports; avoid over-smoothing; **do NOT call** `enhance.denoise` / `denoise.models.*` / `denoise.queue` (ML models) |
-| **Image (photo)** | Horizon level | LightCraft `crop.autoStraighten` | Visibly tilted horizons/architecture (Mode B) or user flag | Skip close-ups and portraits |
+| **Image (photo)** | Horizon level | LightCraft `crop.autoStraighten` | Visibly tilted horizons/architecture (Standard Mode) or user flag | Skip close-ups and portraits |
 | **Image (photo)** | Subtle vignette | LightCraft `vignette.amount` (`-5` to `-10`) | Optional mood/focus polish | Keep very gentle |
-| **Video** | Conditional denoise | FFmpeg `hqdn3d=1.5:1.5:6:6` | Visibly grainy (Mode B), high residual noise estimate, or `denoise: true` | Skip crisp daylight video (avoids motion smearing & extra render time) |
+| **Video** | Conditional denoise | FFmpeg `hqdn3d=1.5:1.5:6:6` | Visibly grainy (Standard Mode), high residual noise estimate, or `denoise: true` | Skip crisp daylight video (avoids motion smearing & extra render time) |
 | **Video** | Stabilization | Optional `vidstab` / FilmCraft stab | **Only** if flagged `SHAKY` **and** user approves extra render time | Prefer swapping for a steadier clip |
 | **Audio (A1)** | Wind / hiss cleanup | `highpass=f=80`, gentle adaptive `afftdn=nr=8:nf=-35:tn=1` **before** `loudnorm=I=-16:TP=-1.5:LRA=11` + `0.22s`/`0.25s` fades | Outdoor wind rumble / noisy indoor room tone | Avoid fixed aggressive floors (e.g., `nf=-25`) that clip quiet speech or soft ambience |
 | **Audio (A2)** | Soft music dip | Raised-cosine S-curve in **dB space** (`-3.0` to `-4.0 dB`, `~1.5s` ramps centered across clip edges) | Featured clips kept loud (`audio_gain_db: 0.0`, `music_dip_db < 0`) | Avoid short linear ramps (e.g., `0.5s` to `-6.5 dB`) that sound abrupt; compute **after** final `timeline_plan.json` durations! |
@@ -161,7 +161,7 @@ Score every image and video locally using a **bounded `ThreadPoolExecutor(max_wo
 - **Title & Chapter Cards (`1920×1080`, `30 fps`):**
   - Match the chosen style preset (minimal/modern, editorial/travel, documentary/demo, or scrapbook/celebration with optional animated motifs).
   - Verify fonts exist locally for all characters in titles/captions (standard system sans/serif for Latin; install/verify CJK/Unicode fonts only if using non-Latin text).
-  - **Preview before rendering video:** Output **static PNG previews** of the intro, chapter cards, and outro for user design/text approval *before* encoding card MP4s. *(If a card embeds user imagery/artwork, Mode A prohibits `read_file` on it!)*
+  - **Preview before rendering video:** Output **static PNG previews** of the intro, chapter cards, and outro for user design/text approval *before* encoding card MP4s. *(If a card embeds user imagery/artwork, Privacy Mode prohibits `read_file` on it!)*
 - **Hero Single Stills (`1920×1080` PNG):** Apply subject-safe cropping (Rule 2). Frame portraits and small images centered with a crisp border + subtle drop shadow over a blurred, darkened duplicate (or clean themed solid/gradient) background.
 - **Multi-Image Collages (`1920×1080` PNG, optional):** When several related vertical/event shots fit together cleanly, arrange 2–3 images in chronological/logical order left-to-right (clean grid for modern/corporate styles, or slightly tilted Polaroid frames with soft shadows + date tags for scrapbook/travel styles). Subject-safe crop inside every slot.
 - **Video Highlights (`1920×1080`, `30 fps`, H.264 `yuv420p`, `48 kHz` stereo):**
@@ -194,7 +194,7 @@ Drive **`filmcraft-cli mcp`** (single headless JSON-RPC stdio session):
 ### Step 6: Verify & Export
 - Render 4–6 spot-check frames from FilmCraft:
   `filmcraft-cli --project <file.fcproj> render --seconds S --out preview.png --scale 0.65`
-  Share clickable links (inspect via `read_file` **only in Mode B**). Confirm zero offline media.
+  Share clickable links (inspect via `read_file` **only in Standard Mode**). Confirm zero offline media.
 - Export the 1080p30 master:
   `filmcraft-cli --project <file.fcproj> export <out.mp4> --format h264 --quality 85`
   *(Avoid complex inline JSON `--settings` strings on Windows PowerShell due to quote stripping.)*

@@ -15,8 +15,8 @@ Non-GenAI **vintage photo restoration** powered by local **LightCraft** and **Ph
 ### [`highlight-video`](skills/highlight-video/SKILL.md)
 Low-token, **zero-GenAI-on-media** workflow turning any local folder of images and videos (trips, events, sports, pets, products, portfolios, or personal milestones) into a cohesive, editable **FilmCraft** `.fcproj` timeline and 1080p30 MP4:
 - **Two privacy modes** (required gate before opening any image/preview):
-  - **Mode A (Fully Local)**: Zero media leaves the PC; user reviews in an auto-saving local webpage (`review_server.py`, `127.0.0.1` only) and the agent reads only `review_decisions.json`.
-  - **Mode B (Limited Preview)**: Raw full-res files stay local; agent inspects compact 5×5 contact sheets, filmstrips, card previews, and spot-check frames.
+  - **Privacy Mode (`privacy`)**: Zero media leaves the PC; user reviews in an auto-saving local webpage (`review_server.py`, `127.0.0.1` only) and the agent reads only `review_decisions.json`.
+  - **Standard Mode (`standard`)**: Raw full-res files stay local; agent inspects compact 5×5 contact sheets, filmstrips, card previews, and spot-check frames.
 - **Bundled Python toolkit (`scripts/`)**: `media_utils.py` (safe `shell=False` runner, EXIF/filename/ffprobe timestamps, RAW+JPG pairing, screenshot filtering, atomic JSON), `framing.py` (YuNet full-face union-box crop with framed fallback + non-human saliency + noise estimation), `curate_cli.py`, `review_server.py` (HTTP `Range 206`, CSRF token, `textContent` XSS safety, atomic saves), `media_pipeline.py` (hash-keyed cache, non-ML LightCraft/FFmpeg denoising, validation, raised-cosine dB music dips), and `filmcraft_client.py` (canonical `audio`/`video`/`items` schema + `muted: bool` guard).
 - **Starter docs**: Includes [SETUP.md](skills/highlight-video/SETUP.md) and a copy-paste [PROMPT.md](skills/highlight-video/PROMPT.md).
 

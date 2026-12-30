@@ -164,4 +164,4 @@ python -m unittest discover -s tests -v
 
 ## 8. Privacy Summary
 
-All processing (scoring, face/saliency detection, dedup, denoising, grading, trimming, FilmCraft assembly, and MP4 export) runs **100% locally**. Before starting any project, choose **Mode A (Fully Local)** or **Mode B (Limited Preview)** — see [SKILL.md](./SKILL.md#privacy-modes-required-gate--ask-user-in-step-1-if-unspecified) for exact restrictions, benefits, and drawbacks.
+All processing (scoring, face/saliency detection, dedup, denoising, grading, trimming, FilmCraft assembly, and MP4 export) runs **100% locally**. Before starting any project, choose **Privacy Mode (`privacy`)** or **Standard Mode (`standard`)** — see [SKILL.md](./SKILL.md#privacy-modes-required-gate--ask-user-in-step-1-if-unspecified) for exact restrictions, benefits, and drawbacks.
