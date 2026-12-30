@@ -12,9 +12,11 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Optional
+from typing import Any
 
 from PIL import Image, ImageDraw, ImageOps
+
+LOSSY_EXTS = {".jpg", ".jpeg", ".webp"}
 
 
 def _fit_height(img: Image.Image, target_h: int) -> Image.Image:
@@ -37,40 +39,53 @@ def _crop_norm(img: Image.Image, rect: list[float]) -> Image.Image:
     return img.crop(box)
 
 
+def _save_image(img: Image.Image, path: Path, quality: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.suffix.lower() in LOSSY_EXTS:
+        img.save(path, quality=quality)
+    else:
+        img.save(path)
+
+
+def _compose_pair(
+    left: Image.Image,
+    right: Image.Image,
+    left_label: str,
+    right_label: str,
+    target_h: int,
+    gap: int = 12,
+    bar_h: int = 34,
+) -> Image.Image:
+    l_img = _fit_height(left, target_h)
+    r_img = _fit_height(right, target_h)
+    canvas = Image.new("RGB", (l_img.width + gap + r_img.width, target_h + bar_h), (24, 24, 24))
+    draw = ImageDraw.Draw(canvas)
+    draw.text((12, 10), left_label, fill=(230, 230, 230))
+    draw.text((l_img.width + gap + 12, 10), right_label, fill=(180, 240, 180))
+    canvas.paste(l_img, (0, bar_h))
+    canvas.paste(r_img, (l_img.width + gap, bar_h))
+    return canvas
+
+
 def build_side_by_side(
     before_path: Path,
     after_path: Path,
     out_path: Path,
     max_height: int = 1200,
-    crop_rect: Optional[list[float]] = None,
-    zoom_out: Optional[Path] = None,
-    zoom_rect: Optional[list[float]] = None,
+    crop_rect: list[float] | None = None,
+    zoom_out: Path | None = None,
+    zoom_rect: list[float] | None = None,
     quality: int = 92,
-) -> dict:
+) -> dict[str, Any]:
     before = ImageOps.exif_transpose(Image.open(before_path)).convert("RGB")
     after = ImageOps.exif_transpose(Image.open(after_path)).convert("RGB")
-
-    # Match full-frame crop before resizing for fair comparison if crop_rect provided
     before_cmp = _crop_norm(before, crop_rect) if crop_rect else before
 
     target_h = min(max_height, max(before_cmp.height, after.height))
-    b_rs = _fit_height(before_cmp, target_h)
-    a_rs = _fit_height(after, target_h)
+    canvas = _compose_pair(before_cmp, after, "BEFORE", "AFTER", target_h)
+    _save_image(canvas, out_path, quality)
 
-    gap = 12
-    bar_h = 34
-    canvas = Image.new("RGB", (b_rs.width + gap + a_rs.width, target_h + bar_h), (24, 24, 24))
-    draw = ImageDraw.Draw(canvas)
-    draw.text((12, 10), "BEFORE", fill=(230, 230, 230))
-    draw.text((b_rs.width + gap + 12, 10), "AFTER", fill=(180, 240, 180))
-    canvas.paste(b_rs, (0, bar_h))
-    canvas.paste(a_rs, (b_rs.width + gap, bar_h))
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    save_kwargs = {"quality": quality} if out_path.suffix.lower() in {".jpg", ".jpeg", ".webp"} else {}
-    canvas.save(out_path, **save_kwargs)
-
-    result = {
+    result: dict[str, Any] = {
         "comparison": str(out_path),
         "comparison_size": list(canvas.size),
     }
@@ -79,17 +94,8 @@ def build_side_by_side(
         z_before = _crop_norm(before_cmp, zoom_rect)
         z_after = _crop_norm(after, zoom_rect)
         zh = max(z_before.height, z_after.height)
-        z_b = _fit_height(z_before, zh)
-        z_a = _fit_height(z_after, zh)
-        z_canvas = Image.new("RGB", (z_b.width + gap + z_a.width, zh + bar_h), (24, 24, 24))
-        z_draw = ImageDraw.Draw(z_canvas)
-        z_draw.text((12, 10), "BEFORE (100% CROP)", fill=(230, 230, 230))
-        z_draw.text((z_b.width + gap + 12, 10), "AFTER (100% CROP)", fill=(180, 240, 180))
-        z_canvas.paste(z_b, (0, bar_h))
-        z_canvas.paste(z_a, (z_b.width + gap, bar_h))
-        zoom_out.parent.mkdir(parents=True, exist_ok=True)
-        z_kwargs = {"quality": quality} if zoom_out.suffix.lower() in {".jpg", ".jpeg", ".webp"} else {}
-        z_canvas.save(zoom_out, **z_kwargs)
+        z_canvas = _compose_pair(z_before, z_after, "BEFORE (100% CROP)", "AFTER (100% CROP)", zh)
+        _save_image(z_canvas, zoom_out, quality)
         result["zoom_comparison"] = str(zoom_out)
         result["zoom_size"] = list(z_canvas.size)
 

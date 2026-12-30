@@ -46,13 +46,13 @@ class TestDetectTools(unittest.TestCase):
                 self.assertEqual(detect_tools.find_yunet_model(), str(model.resolve()))
 
     def test_find_yunet_model_returns_none_when_absent(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            with (
-                mock.patch.dict(os.environ, {}, clear=False),
-                mock.patch.object(detect_tools, "SKILL_DIR", Path(td)),
-            ):
-                os.environ.pop("YUNET_MODEL", None)
-                self.assertIsNone(detect_tools.find_yunet_model())
+        with (
+            tempfile.TemporaryDirectory() as td,
+            mock.patch.dict(os.environ, {}, clear=False),
+            mock.patch.object(detect_tools, "SKILL_DIR", Path(td)),
+        ):
+            os.environ.pop("YUNET_MODEL", None)
+            self.assertIsNone(detect_tools.find_yunet_model())
 
     def test_probe_version_none_and_success(self) -> None:
         self.assertIsNone(detect_tools.probe_version(None))
